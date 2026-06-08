@@ -1,0 +1,1185 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"/>
+<meta name="apple-mobile-web-app-capable" content="yes"/>
+<meta name="theme-color" content="#1a1208"/>
+<title>Royal Chess</title>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;700&family=Cinzel+Decorative:wght@400;700&display=swap" rel="stylesheet"/>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<style>
+/* ═══════════════════════════════════════════════════════
+   TOKENS
+═══════════════════════════════════════════════════════ */
+:root{
+  --primary:#8a2be2; --primary-light:#c087ff; --primary-dim:#5b1aa8; --primary-faint:#2b0836;
+  --accent:#7efcff; --bg-dark:#0b0012; --bg-dark2:#160021; --bg-dark3:#220033;
+  --sq-light:#3a1a4a; --sq-dark:#120016;
+  --danger:#ff3d81; --success:#6ef0a6;
+  --board-size: min(560px, calc(100vw - 40px), 72vh);
+  --sq: calc(var(--board-size) / 8);
+  --radius: 3px;
+  --gap: clamp(8px, 2vw, 16px);
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{min-height:100%;overflow-x:hidden}
+body{
+  background:linear-gradient(135deg,#0a000f 0%,#1a0033 50%,#0d0018 100%);
+  font-family:'Cinzel',serif;
+  color:var(--accent);
+  display:flex; flex-direction:column; align-items:center; justify-content:center;
+  touch-action:manipulation;
+  position:relative;
+}
+body::before{
+  content:'';position:fixed;inset:0;pointer-events:none;z-index:0;
+  background:
+    radial-gradient(circle at 20% 30%, rgba(138,43,226,0.15) 0%, transparent 20%),
+    radial-gradient(circle at 80% 70%, rgba(124,15,224,0.12) 0%, transparent 20%),
+    radial-gradient(ellipse 100% 50% at 50% 0%, rgba(138,43,226,0.08) 0%, transparent 40%);
+  animation:pulseGlow 8s ease-in-out infinite;
+}
+body::after{
+  content:'♔ ♕ ♖ ♗ ♘ ♙ ♚ ♛ ♜ ♝ ♞ ♟';
+  position:fixed;inset:0;pointer-events:none;z-index:0;
+  font-size:120px;color:rgba(138,43,226,0.03);
+  display:flex;align-items:center;justify-content:space-around;flex-wrap:wrap;padding:40px;
+  animation:floatPieces 20s linear infinite;
+  line-height:1.8;
+  word-spacing:80px;
+  text-align:justify;
+}
+@keyframes pulseGlow{
+  0%, 100%{opacity:0.8}
+  50%{opacity:1.2}
+}
+@keyframes floatPieces{
+  0%{transform:translateY(0px) rotate(0deg)}
+  50%{transform:translateY(-20px) rotate(3deg)}
+  100%{transform:translateY(0px) rotate(0deg)}
+}
+
+/* ═══════════════════════════════════════════════════════
+   SCREENS (lobby / game)
+═══════════════════════════════════════════════════════ */
+.screen{display:none;width:100%;flex-direction:column;align-items:center;position:relative;z-index:1}
+.screen.active{display:flex}
+
+/* ═══════════════════════════════════════════════════════
+   LOBBY
+═══════════════════════════════════════════════════════ */
+#lobby{
+  justify-content:center;align-items:center;min-height:100svh;gap:clamp(20px,4vw,40px);
+  padding:clamp(16px,4vw,40px);
+  flex-direction:column;
+  max-width:900px;
+}
+.logo{
+  font-family:'Cinzel Decorative',serif;
+  font-size:clamp(2rem,6vw,3rem);
+  letter-spacing:.25em;
+  text-align:center; text-transform:uppercase;
+  margin-bottom:8px;
+  background: linear-gradient(90deg, #b069ff, #7efcff, #fff47f, #d87dff);
+  background-size:200% 200%;
+  -webkit-background-clip: text;
+  color: transparent;
+  animation:gradientShift 6s ease infinite, fadeInDown 0.8s ease both;
+}
+.logo-sub{
+  font-size:clamp(.75rem,2vw,1rem);
+  letter-spacing:.45em; color:rgba(192,135,255,0.85);
+  text-transform:uppercase; text-align:center;
+  margin-bottom:clamp(24px,6vw,46px);
+  animation:glowText 4s ease infinite, fadeInDown 0.8s ease 0.1s both;
+}
+.hero-tagline{
+  font-size:clamp(.8rem,2vw,1rem);
+  max-width:720px;
+  color:rgba(255,255,255,0.8);
+  letter-spacing:.18em;
+  text-align:center;
+  line-height:1.7;
+  margin-bottom:clamp(24px,5vw,40px);
+  animation:fadeInUp 0.9s ease both;
+}
+@keyframes gradientShift{
+  0%,100%{background-position:0% 50%}
+  50%{background-position:100% 50%}
+}
+@keyframes glowText{
+  0%,100%{text-shadow:0 0 14px rgba(126,252,255,.22),0 0 30px rgba(192,135,255,.12)}
+  50%{text-shadow:0 0 20px rgba(126,252,255,.3),0 0 40px rgba(255,215,85,.12)}
+}
+/* divider */
+.divider{display:flex;align-items:center;gap:10px;width:100%;max-width:380px;margin:clamp(12px,2vw,20px) auto;opacity:0.5}
+.divider-line{flex:1;height:1px;background:linear-gradient(to right,transparent,rgba(192,135,255,.4),transparent)}
+.divider-diamond{width:8px;height:8px;background:rgba(192,135,255,.4);transform:rotate(45deg);flex-shrink:0;border-radius:1px}
+
+@keyframes fadeInDown{
+  from{opacity:0;transform:translateY(-20px)}
+  to{opacity:1;transform:translateY(0)}
+}
+
+.lobby-card{
+  background:rgba(18,5,45,0.92);
+  border:1px solid rgba(135,82,255,0.2);
+  padding:clamp(22px,4vw,34px) clamp(24px,5vw,40px);
+  width:100%; max-width:400px;
+  position:relative;
+  overflow:hidden;
+  backdrop-filter:blur(16px);
+  border-radius:16px;
+  box-shadow:0 20px 80px rgba(64,20,144,0.16), inset 0 1px 1px rgba(255,255,255,0.06);
+  animation:slideIn 0.6s ease both;
+  transition:transform 0.3s ease, border-color 0.3s ease, box-shadow 0.3s ease;
+}
+.lobby-card:hover{
+  border-color:rgba(126,252,255,0.35);
+  box-shadow:0 28px 90px rgba(88,26,176,0.22), inset 0 1px 1px rgba(255,255,255,0.08);
+  transform:translateY(-6px);
+}
+.lobby-card::before{
+  content:'';
+  position:absolute;
+  inset:0;
+  background:radial-gradient(circle at top right, rgba(126,252,255,.08), transparent 24%),
+             radial-gradient(circle at bottom left, rgba(255,198,84,.08), transparent 18%);
+  pointer-events:none;
+}
+.lobby-card::after{
+  content:'';
+  position:absolute;
+  top:-20%; right:-20%; width:140%; height:140%;
+  background:linear-gradient(120deg, rgba(255,255,255,0.05), transparent 40%, rgba(255,255,255,0.09));
+  transform:rotate(25deg);
+  opacity:0;
+  pointer-events:none;
+  transition:opacity 0.4s ease;
+}
+.lobby-card:hover::after{opacity:1;}
+@keyframes slideIn{
+  from{opacity:0;transform:translateY(20px)}
+  to{opacity:1;transform:translateY(0)}
+}
+.lobby-card:nth-child(4){animation-delay:0.1s}
+.lobby-card:nth-child(5){animation-delay:0.2s}
+
+.card-title{
+  font-size:.7rem;letter-spacing:.3em;color:rgba(192,135,255,0.8);
+  text-transform:uppercase;text-align:center;margin-bottom:20px;font-weight:600;
+}
+.btn-primary{
+  width:100%; padding:13px;
+  font-family:'Cinzel',serif;font-size:.7rem;letter-spacing:.25em;
+  text-transform:uppercase;color:var(--bg-dark);
+  background:linear-gradient(135deg,#ffeb7a,#7efcff,#c087ff);
+  background-size:300% 300%;
+  border:none;cursor:pointer;
+  transition:all .3s ease;
+  margin-bottom:10px;
+  border-radius:10px;
+  font-weight:700;
+  box-shadow:0 8px 24px rgba(126,252,255,0.18);
+  animation:buttonGlow 5s ease infinite;
+}
+.btn-primary:hover{
+  transform:translateY(-2px) scale(1.01);
+  box-shadow:0 12px 30px rgba(126,252,255,0.28);
+}
+.btn-primary:active{transform:scale(.98);filter:brightness(.92)}
+
+@keyframes buttonGlow{
+  0%,100%{background-position:0% 50%}
+  50%{background-position:100% 50%}
+}
+
+.btn-secondary{
+  width:100%;padding:12px;
+  font-family:'Cinzel',serif;font-size:.7rem;letter-spacing:.25em;
+  text-transform:uppercase;color:var(--primary-light);
+  background:transparent;border:1.5px solid rgba(192,135,255,0.3);cursor:pointer;
+  transition:all .3s ease;
+  border-radius:6px;
+  font-weight:600;
+}
+.btn-secondary:hover{
+  border-color:rgba(192,135,255,0.6);
+  box-shadow:0 0 20px rgba(192,135,255,0.2);
+  background:rgba(192,135,255,0.05);
+}
+.btn-secondary:active{background:rgba(192,135,255,0.1)}
+
+.input-row{display:flex;gap:10px;margin-bottom:10px}
+.code-input{
+  flex:1; padding:12px 14px;
+  font-family:'Cinzel',serif;font-size:.8rem;letter-spacing:.25em;
+  text-transform:uppercase;color:var(--primary-light);
+  background:rgba(22,0,33,0.5);border:1.5px solid rgba(192,135,255,0.25);
+  outline:none; text-align:center;
+  border-radius:6px;
+  transition:all .3s ease;
+  backdrop-filter:blur(5px);
+}
+.code-input::placeholder{color:rgba(192,135,255,0.4);font-size:.75rem;letter-spacing:.2em}
+.code-input:focus{
+  border-color:rgba(192,135,255,0.6);
+  box-shadow:0 0 20px rgba(192,135,255,0.2);
+  background:rgba(22,0,33,0.7);
+}
+.btn-join{
+  padding:12px 20px;
+  font-family:'Cinzel',serif;font-size:.7rem;letter-spacing:.2em;
+  text-transform:uppercase;color:var(--bg-dark);
+  background:linear-gradient(135deg,var(--primary-light),var(--primary));
+  border:none;cursor:pointer;transition:all .3s ease;white-space:nowrap;
+  border-radius:6px;
+  font-weight:600;
+  box-shadow:0 4px 15px rgba(192,135,255,0.3);
+}
+.btn-join:hover{
+  transform:translateY(-2px);
+  box-shadow:0 6px 25px rgba(192,135,255,0.5);
+}
+.btn-join:active{filter:brightness(.88)}
+
+.lobby-msg{
+  font-size:.65rem;letter-spacing:.25em;text-align:center;
+  color:rgba(192,135,255,0.7);text-transform:uppercase;margin-top:8px;min-height:1.4em;
+  font-weight:500;
+}
+.lobby-msg.err{color:#ff6b9d}
+.lobby-msg.ok{color:#6ef0a6}
+
+/* room code display */
+.room-code-box{
+  text-align:center;margin-top:4px;
+}
+.room-code-label{font-size:.6rem;letter-spacing:.35em;color:rgba(192,135,255,0.6);text-transform:uppercase;margin-bottom:6px;font-weight:600}
+.room-code-value{
+  font-family:'Cinzel Decorative',serif;
+  font-size:clamp(1.8rem,6vw,2.5rem);
+  letter-spacing:.35em;color:var(--accent);
+  text-shadow:0 0 30px rgba(124,252,255,.4),0 0 60px rgba(192,135,255,.2);
+  font-weight:700;
+}
+.room-code-hint{font-size:.6rem;letter-spacing:.25em;color:rgba(192,135,255,0.6);margin-top:8px;text-transform:uppercase;font-weight:500}
+
+/* waiting dots */
+.waiting{display:flex;gap:8px;justify-content:center;margin-top:12px}
+.waiting span{
+  width:8px;height:8px;border-radius:50%;background:var(--primary-light);
+  animation:pulse 1.4s ease-in-out infinite;
+  box-shadow:0 0 12px rgba(192,135,255,0.5);
+}
+.waiting span:nth-child(2){animation-delay:.2s}
+.waiting span:nth-child(3){animation-delay:.4s}
+@keyframes pulse{0%,80%,100%{opacity:.3;transform:scale(.8)}40%{opacity:1;transform:scale(1)}}
+
+/* ═══════════════════════════════════════════════════════
+   GAME SCREEN
+═══════════════════════════════════════════════════════ */
+#game{
+  min-height:100svh; justify-content:flex-start;
+  padding: clamp(6px,2vw,12px) clamp(4px,2vw,10px);
+  gap:clamp(4px,1.5vw,8px);
+}
+
+/* top / bottom player strips */
+.player-strip{
+  width:100%; max-width:calc(var(--board-size) + 40px);
+  display:flex; align-items:center; justify-content:space-between;
+  padding:8px 10px;
+  background:linear-gradient(135deg,var(--dark2),var(--dark));
+  border:1px solid var(--gold-faint);
+  position:relative;
+}
+.player-strip::before,.player-strip::after{
+  content:'';position:absolute;width:8px;height:8px;
+  border-color:var(--gold-dim);border-style:solid;
+}
+.player-strip::before{top:3px;left:3px;border-width:1px 0 0 1px}
+.player-strip::after {bottom:3px;right:3px;border-width:0 1px 1px 0}
+
+.player-info{display:flex;align-items:center;gap:8px}
+.color-pawn{font-size:1.1rem;line-height:1}
+.player-name{font-size:.6rem;letter-spacing:.25em;text-transform:uppercase;color:var(--gold)}
+.player-label{font-size:.5rem;letter-spacing:.2em;color:var(--gold-dim);text-transform:uppercase}
+.player-timer{
+  font-size:clamp(.75rem,2.5vw,1rem);letter-spacing:.15em;color:var(--gold);
+  font-variant-numeric:tabular-nums; min-width:42px;text-align:right;
+}
+.player-timer.urgent{color:#e05050;animation:blink .8s ease-in-out infinite}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.4}}
+.player-strip.active-turn{border-color:var(--gold-dim);
+  box-shadow:0 0 16px rgba(201,168,76,.12);}
+
+/* status bar between strips and board */
+.status-bar{
+  width:100%;max-width:calc(var(--board-size) + 40px);
+  display:flex;align-items:center;justify-content:center;gap:8px;
+  padding:4px 0;
+}
+.status-dot{width:8px;height:8px;border-radius:50%;border:1.5px solid var(--gold-dim);transition:background .3s}
+.status-dot.white{background:var(--ivory)}
+.status-dot.black{background:#1a0f02}
+.status-text{font-size:.6rem;letter-spacing:.25em;color:var(--gold);text-transform:uppercase;text-align:center}
+
+/* ─── Board wrapper (with coordinate labels) ─────── */
+.board-wrapper{
+  display:grid;
+  grid-template-columns:20px var(--board-size) 20px;
+  grid-template-rows:20px var(--board-size) 20px;
+  flex-shrink:0;
+  max-width:calc(var(--board-size) + 40px);
+  width:100%;
+}
+.coord-row{display:flex;align-items:center;justify-content:space-around}
+.coord-col{display:flex;flex-direction:column;align-items:center;justify-content:space-around}
+.coord-row span,.coord-col span{
+  font-size:9px;font-weight:700;letter-spacing:.04em;
+  color:var(--gold-dim);width:20px;text-align:center;
+}
+
+/* outer board frame */
+.board-frame{
+  position:relative;
+  border:2px solid var(--gold-dim);
+  box-shadow:0 0 0 1px var(--dark),0 0 40px rgba(201,168,76,.12),
+             inset 0 0 20px rgba(0,0,0,.5);
+}
+
+.board-wrapper{
+  display:grid;
+  grid-template-columns:20px var(--board-size) 20px;
+  grid-template-rows:20px var(--board-size) 20px;
+  flex-shrink:0;
+  max-width:calc(var(--board-size) + 40px);
+  width:100%;
+}
+
+/* board grid */
+.board{
+  width:100%;height:100%;
+  max-width:var(--board-size);
+  max-height:var(--board-size);
+  display:grid;grid-template-columns:repeat(8,1fr);
+}
+
+@media (max-width: 720px){
+  :root{--board-size: min(520px, calc(100vw - 32px), 56vh);}
+  .board-wrapper{
+    grid-template-columns:16px var(--board-size) 16px;
+    grid-template-rows:16px var(--board-size) 16px;
+  }
+  .coord-row span,.coord-col span{font-size:8px}
+  #game{padding:10px 8px;}
+  .player-strip,.status-bar,.action-row{max-width:calc(100vw - 16px);}
+}
+
+/* squares */
+.sq{
+  width:var(--sq);height:var(--sq);
+  position:relative;cursor:pointer;
+  transition:filter .1s;
+}
+.sq.light{background:var(--sq-light)}
+.sq.dark {background:var(--sq-dark)}
+.sq.light::before{content:'';position:absolute;inset:0;background:linear-gradient(135deg,rgba(255,255,255,.07) 0%,transparent 55%)}
+.sq.dark::before {content:'';position:absolute;inset:0;background:linear-gradient(135deg,rgba(255,255,255,.03) 0%,transparent 55%)}
+
+.sq.last-from{background:rgba(201,168,76,.18)!important}
+.sq.last-to  {background:rgba(201,168,76,.32)!important}
+.sq.selected {outline:3px solid rgba(201,168,76,.9);outline-offset:-3px;z-index:5}
+.sq.in-check {background:rgba(180,30,30,.65)!important}
+
+/* legal move dot */
+.sq.legal::after{
+  content:'';position:absolute;inset:0;z-index:3;pointer-events:none;
+  background:radial-gradient(circle,rgba(201,168,76,.42) 26%,transparent 27%);
+}
+.sq.legal.occ::after{
+  background:radial-gradient(circle,transparent 58%,rgba(201,168,76,.55) 59%,rgba(201,168,76,.55) 76%,transparent 77%);
+}
+
+/* piece */
+.piece{
+  position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+  font-size:calc(var(--sq)*.72);line-height:1;user-select:none;pointer-events:none;
+  filter:drop-shadow(0 2px 3px rgba(0,0,0,.65));z-index:2;
+  transition:transform .1s;
+}
+.piece.w{color:var(--ivory);text-shadow:0 1px 3px rgba(0,0,0,.8)}
+.piece.b{
+  color:transparent;
+  -webkit-text-stroke: 1.2px #ffea00;
+  text-stroke: 1.2px #ffea00;
+  -webkit-text-fill-color: transparent;
+  text-shadow: 0 0 6px rgba(255,234,0,.25);
+}
+.sq:active .piece{transform:scale(1.06)}
+
+/* ─── Action buttons ─────────────────────────────── */
+.action-row{
+  width:100%;max-width:calc(var(--board-size) + 40px);
+  display:flex;gap:8px;
+}
+.act-btn{
+  flex:1;padding:9px 6px;
+  font-family:'Cinzel',serif;font-size:.55rem;letter-spacing:.22em;
+  text-transform:uppercase;color:var(--gold-dim);
+  background:transparent;border:1px solid var(--gold-faint);cursor:pointer;
+  transition:all .2s;
+}
+.act-btn:active{background:var(--gold-faint);color:var(--gold)}
+.act-btn.danger{color:#c05050;border-color:rgba(180,30,30,.35)}
+.act-btn.danger:active{background:rgba(180,30,30,.2)}
+
+/* ─── Overlay modals ─────────────────────────────── */
+.overlay{
+  display:none;position:fixed;inset:0;z-index:200;
+  background:rgba(0,0,0,.8);
+  align-items:center;justify-content:center;flex-direction:column;gap:14px;
+  padding:20px;
+}
+.overlay.active{display:flex}
+.overlay-card{
+  background:linear-gradient(135deg,var(--dark2),var(--dark));
+  border:1px solid var(--gold-dim);
+  padding:clamp(20px,5vw,36px) clamp(24px,6vw,40px);
+  width:100%;max-width:340px;
+  text-align:center;position:relative;
+}
+.overlay-card::before,.overlay-card::after{
+  content:'';position:absolute;width:12px;height:12px;
+  border-color:var(--gold);border-style:solid;
+}
+.overlay-card::before{top:6px;left:6px;border-width:1.5px 0 0 1.5px}
+.overlay-card::after {bottom:6px;right:6px;border-width:0 1.5px 1.5px 0}
+.overlay-title{font-family:'Cinzel Decorative',serif;font-size:clamp(.9rem,3.5vw,1.2rem);
+  letter-spacing:.25em;color:var(--gold);text-transform:uppercase;margin-bottom:6px}
+.overlay-sub{font-size:.6rem;letter-spacing:.25em;color:var(--gold-dim);
+  text-transform:uppercase;margin-bottom:18px}
+.overlay-btns{display:flex;flex-direction:column;gap:8px}
+
+/* Promotion pieces */
+.promo-pieces{display:flex;gap:8px;justify-content:center;margin-bottom:18px}
+.promo-piece{
+  width:clamp(56px,14vw,70px);height:clamp(56px,14vw,70px);
+  display:flex;align-items:center;justify-content:center;
+  font-size:clamp(2rem,8vw,2.8rem);cursor:pointer;
+  background:var(--dark);border:1px solid var(--gold-dim);transition:all .15s;
+}
+.promo-piece:active{transform:scale(.95);border-color:var(--gold);background:var(--dark3)}
+
+/* toast */
+.toast{
+  position:fixed;bottom:20px;left:50%;transform:translateX(-50%) translateY(20px);
+  background:var(--dark2);border:1px solid var(--gold-dim);
+  padding:8px 20px;font-size:.6rem;letter-spacing:.25em;text-transform:uppercase;
+  color:var(--gold);opacity:0;transition:all .3s;pointer-events:none;z-index:300;
+  white-space:nowrap;
+}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+
+/* spectator banner */
+.spectator-banner{
+  width:100%;max-width:calc(var(--board-size) + 40px);
+  text-align:center;padding:6px;
+  background:var(--gold-faint);border:1px solid var(--gold-dim);
+  font-size:.55rem;letter-spacing:.3em;color:var(--gold-dim);text-transform:uppercase;
+}
+</style>
+</head>
+<body>
+
+<!-- ═══════════════ LOBBY ═══════════════ -->
+<div id="lobby" class="screen active">
+  <div class="logo">The Royal Board</div>
+  <div class="logo-sub">Multiplayer Chess</div>
+  <div class="hero-tagline">Launch into a neon chess arena with smart invites, swift matches, and cinematic board motion.</div>
+
+  <!-- Create room -->
+  <div class="lobby-card" id="create-card">
+    <div class="card-title">Create a Game</div>
+    <button class="btn-primary" onclick="createRoom()">Create Room</button>
+    <!-- shown after creation -->
+    <div id="created-box" style="display:none">
+      <div class="room-code-box">
+        <div class="room-code-label">Share this code</div>
+        <div class="room-code-value" id="display-code">——</div>
+        <div class="room-code-hint">Send to your opponent</div>
+      </div>
+      <div id="qr-container" style="display:none;text-align:center;margin:16px 0;padding:12px;background:rgba(255,255,255,0.05);border-radius:8px;border:1px solid rgba(192,135,255,0.2);">
+        <div style="font-size:.6rem;letter-spacing:.25em;color:rgba(192,135,255,0.6);text-transform:uppercase;margin-bottom:8px;">Scan to join</div>
+        <div id="qrcode" style="display:flex;justify-content:center;"></div>
+      </div>
+      <div class="waiting"><span></span><span></span><span></span></div>
+      <div class="lobby-msg ok" id="wait-msg">Waiting for opponent…</div>
+    </div>
+  </div>
+
+  <div class="divider"><div class="divider-line"></div><div class="divider-diamond"></div><div class="divider-line"></div></div>
+
+  <!-- Join room -->
+  <div class="lobby-card">
+    <div class="card-title">Join a Game</div>
+    <div class="input-row">
+      <input class="code-input" id="join-input" maxlength="6" placeholder="Enter code" autocomplete="off" autocapitalize="characters" spellcheck="false"/>
+      <button class="btn-join" onclick="joinRoom()">Join</button>
+    </div>
+    <div class="lobby-msg" id="join-msg"></div>
+  </div>
+</div>
+
+<!-- ═══════════════ GAME ═══════════════ -->
+<div id="game" class="screen">
+
+  <!-- opponent strip (top) -->
+  <div class="player-strip" id="strip-top">
+    <div class="player-info">
+      <span class="color-pawn" id="top-pawn">♟</span>
+      <div>
+        <div class="player-name" id="top-name">Opponent</div>
+        <div class="player-label" id="top-label">Black</div>
+      </div>
+    </div>
+    <div class="player-timer" id="top-timer">10:00</div>
+  </div>
+
+  <!-- status -->
+  <div class="status-bar">
+    <div class="status-dot white" id="status-dot"></div>
+    <div class="status-text" id="status-text">White to move</div>
+  </div>
+
+  <!-- board -->
+  <div class="board-wrapper">
+    <div></div><div class="coord-row" id="files-top"></div><div></div>
+    <div class="coord-col" id="ranks-left"></div>
+    <div class="board-frame">
+      <div class="board" id="board"></div>
+    </div>
+    <div class="coord-col" id="ranks-right"></div>
+    <div></div><div class="coord-row" id="files-bottom"></div><div></div>
+  </div>
+
+  <!-- my strip (bottom) -->
+  <div class="player-strip" id="strip-bottom">
+    <div class="player-info">
+      <span class="color-pawn" id="bottom-pawn">♙</span>
+      <div>
+        <div class="player-name" id="bottom-name">You</div>
+        <div class="player-label" id="bottom-label">White</div>
+      </div>
+    </div>
+    <div class="player-timer" id="bottom-timer">10:00</div>
+  </div>
+
+  <!-- spectator banner (hidden by default) -->
+  <div class="spectator-banner" id="spectator-banner" style="display:none">
+    👁 Spectating — enjoy the game
+  </div>
+
+  <!-- action row -->
+  <div class="action-row">
+    <button class="act-btn" onclick="requestUndo()">Undo</button>
+    <button class="act-btn danger" onclick="resign()">Resign</button>
+    <button class="act-btn" onclick="copyRoomCode()">Share</button>
+  </div>
+</div>
+
+<!-- ═══════════════ MODALS ═══════════════ -->
+<!-- Promotion -->
+<div class="overlay" id="promo-overlay">
+  <div class="overlay-card">
+    <div class="overlay-title">Promotion</div>
+    <div class="overlay-sub">Choose your piece</div>
+    <div class="promo-pieces" id="promo-pieces"></div>
+  </div>
+</div>
+
+<!-- Game over -->
+<div class="overlay" id="gameover-overlay">
+  <div class="overlay-card">
+    <div class="overlay-title" id="go-title">Checkmate!</div>
+    <div class="overlay-sub" id="go-sub">White wins</div>
+    <div class="overlay-btns">
+      <button class="btn-primary" onclick="requestRematch()">Rematch</button>
+      <button class="btn-secondary" onclick="backToLobby()">Main Menu</button>
+    </div>
+  </div>
+</div>
+
+<!-- Resign confirm -->
+<div class="overlay" id="resign-overlay">
+  <div class="overlay-card">
+    <div class="overlay-title">Resign?</div>
+    <div class="overlay-sub">This will end the game</div>
+    <div class="overlay-btns">
+      <button class="btn-primary danger" onclick="confirmResign()" style="background:linear-gradient(135deg,#c05050,#8b1a1a);color:var(--ivory)">Yes, Resign</button>
+      <button class="btn-secondary" onclick="closeOverlay('resign-overlay')">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+
+<script>
+// ═══════════════════════════════════════════════════════
+// CHESS ENGINE
+// ═══════════════════════════════════════════════════════
+const UNICODE={wK:'♔',wQ:'♕',wR:'♖',wB:'♗',wN:'♘',wP:'♙',bK:'♚',bQ:'♛',bR:'♜',bB:'♝',bN:'♞',bP:'♟'};
+const INIT_POS=[
+  ['bR','bN','bB','bQ','bK','bB','bN','bR'],
+  ['bP','bP','bP','bP','bP','bP','bP','bP'],
+  ['','','','','','','',''],['','','','','','','',''],
+  ['','','','','','','',''],['','','','','','','',''],
+  ['wP','wP','wP','wP','wP','wP','wP','wP'],
+  ['wR','wN','wB','wQ','wK','wB','wN','wR'],
+];
+
+function cloneBoard(b){return b.map(r=>[...r])}
+function cloneCas(c){return {...c}}
+function inBounds(r,c){return r>=0&&r<8&&c>=0&&c<8}
+function col(p){return p?p[0]:null}
+function typ(p){return p?p[1]:null}
+
+function rawMoves(b,r,c,ep,cas){
+  const p=b[r][c]; if(!p) return [];
+  const t=col(p),pt=typ(p),mv=[];
+  const add=(tr,tc)=>{if(inBounds(tr,tc)&&col(b[tr][tc])!==t)mv.push([tr,tc])};
+  const slide=(dr,dc)=>{let nr=r+dr,nc=c+dc;while(inBounds(nr,nc)){if(b[nr][nc]){if(col(b[nr][nc])!==t)mv.push([nr,nc]);break}mv.push([nr,nc]);nr+=dr;nc+=dc}};
+  if(pt==='P'){
+    const d=t==='w'?-1:1,sr=t==='w'?6:1;
+    if(inBounds(r+d,c)&&!b[r+d][c]){mv.push([r+d,c]);if(r===sr&&!b[r+2*d][c])mv.push([r+2*d,c])}
+    for(const dc of[-1,1])if(inBounds(r+d,c+dc)){if(b[r+d][c+dc]&&col(b[r+d][c+dc])!==t)mv.push([r+d,c+dc]);if(ep&&ep[0]===r+d&&ep[1]===c+dc)mv.push([r+d,c+dc])}
+  }else if(pt==='N'){for(const[dr,dc]of[[-2,-1],[-2,1],[-1,-2],[-1,2],[1,-2],[1,2],[2,-1],[2,1]])add(r+dr,c+dc)}
+  else if(pt==='B'){for(const[dr,dc]of[[-1,-1],[-1,1],[1,-1],[1,1]])slide(dr,dc)}
+  else if(pt==='R'){for(const[dr,dc]of[[-1,0],[1,0],[0,-1],[0,1]])slide(dr,dc)}
+  else if(pt==='Q'){for(const d of[[-1,0],[1,0],[0,-1],[0,1],[-1,-1],[-1,1],[1,-1],[1,1]])slide(...d)}
+  else if(pt==='K'){
+    for(const[dr,dc]of[[-1,-1],[-1,0],[-1,1],[0,-1],[0,1],[1,-1],[1,0],[1,1]])add(r+dr,c+dc);
+    const rank=t==='w'?7:0;
+    if(r===rank&&c===4){
+      if(cas[t+'K']&&!b[rank][5]&&!b[rank][6]&&b[rank][7]===t+'R')mv.push([rank,6]);
+      if(cas[t+'Q']&&!b[rank][3]&&!b[rank][2]&&!b[rank][1]&&b[rank][0]===t+'R')mv.push([rank,2]);
+    }
+  }
+  return mv;
+}
+
+function isAttacked(b,r,c,byColor){
+  for(let rr=0;rr<8;rr++)for(let cc=0;cc<8;cc++)
+    if(col(b[rr][cc])===byColor)
+      for(const[tr,tc]of rawMoves(b,rr,cc,null,{wK:false,wQ:false,bK:false,bQ:false}))
+        if(tr===r&&tc===c)return true;
+  return false;
+}
+
+function findKing(b,t){
+  for(let r=0;r<8;r++)for(let c=0;c<8;c++)if(b[r][c]===t+'K')return[r,c];
+  return null;
+}
+
+function legalMovesFor(b,r,c,ep,cas){
+  const t=col(b[r][c]);
+  return rawMoves(b,r,c,ep,cas).filter(([tr,tc])=>{
+    const nb=cloneBoard(b);const pt=typ(b[r][c]);
+    if(pt==='K'){const rank=t==='w'?7:0;
+      if(tc===6&&(isAttacked(b,rank,4,t==='w'?'b':'w')||isAttacked(b,rank,5,t==='w'?'b':'w')))return false;
+      if(tc===2&&(isAttacked(b,rank,4,t==='w'?'b':'w')||isAttacked(b,rank,3,t==='w'?'b':'w')))return false;
+    }
+    if(pt==='P'&&ep&&tr===ep[0]&&tc===ep[1]){const capR=t==='w'?tr+1:tr-1;nb[capR][tc]=''}
+    nb[tr][tc]=nb[r][c];nb[r][c]='';
+    if(pt==='K'){const rank=t==='w'?7:0;if(tc===6){nb[rank][5]=t+'R';nb[rank][7]=''}if(tc===2){nb[rank][3]=t+'R';nb[rank][0]=''}}
+    const[kr,kc]=findKing(nb,t);
+    return!isAttacked(nb,kr,kc,t==='w'?'b':'w');
+  });
+}
+
+function applyMove(b,r,c,tr,tc,ep,cas,promo){
+  const nb=cloneBoard(b),nc=cloneCas(cas);
+  const p=nb[r][c],pt=typ(p),t=col(p);let nep=null;
+  if(pt==='K'){nc[t+'K']=false;nc[t+'Q']=false}
+  if(r===7&&c===0)nc.wQ=false;if(r===7&&c===7)nc.wK=false;
+  if(r===0&&c===0)nc.bQ=false;if(r===0&&c===7)nc.bK=false;
+  if(pt==='P'&&ep&&tr===ep[0]&&tc===ep[1]){const capR=t==='w'?tr+1:tr-1;nb[capR][tc]=''}
+  if(pt==='K'){const rank=t==='w'?7:0;if(tc===6){nb[rank][5]=t+'R';nb[rank][7]=''}if(tc===2){nb[rank][3]=t+'R';nb[rank][0]=''}}
+  nb[tr][tc]=nb[r][c];nb[r][c]='';
+  if(pt==='P'&&Math.abs(tr-r)===2)nep=[(r+tr)>>1,c];
+  if(pt==='P'&&(tr===0||tr===7))nb[tr][tc]=t+(promo||'Q');
+  return{board:nb,enPassant:nep,castling:nc};
+}
+
+function inCheck(b,t){const k=findKing(b,t);return k?isAttacked(b,k[0],k[1],t==='w'?'b':'w'):false}
+function hasLegal(b,t,ep,cas){
+  for(let r=0;r<8;r++)for(let c=0;c<8;c++)
+    if(col(b[r][c])===t&&legalMovesFor(b,r,c,ep,cas).length>0)return true;
+  return false;
+}
+
+// ═══════════════════════════════════════════════════════
+// GAME STATE
+// ═══════════════════════════════════════════════════════
+let G = {
+  board: null, turn:'w', enPassant:null,
+  castling:{wK:true,wQ:true,bK:true,bQ:true},
+  history:[], lastMove:null,
+  over:false
+};
+let myColor = 'w';      // assigned by server
+let myRoomId = '';
+let selected = null;
+let legalMoves = [];
+let pendingPromo = null;
+let flipped = false;    // board orientation: black plays from bottom
+let undoPending = false;
+
+// timers (10 min each)
+const TIMER_START = 600;
+let timers = {w: TIMER_START, b: TIMER_START};
+let timerInterval = null;
+
+function startTimer(){
+  stopTimer();
+  timerInterval = setInterval(()=>{
+    if(G.over) return stopTimer();
+    timers[G.turn]--;
+    if(timers[G.turn]<=0){timers[G.turn]=0;updateTimerUI();gameOver(G.turn==='w'?'b':'w','timeout');}
+    updateTimerUI();
+  },1000);
+}
+function stopTimer(){clearInterval(timerInterval);timerInterval=null}
+
+function fmtTime(s){const m=Math.floor(s/60),ss=s%60;return`${m}:${ss.toString().padStart(2,'0')}`}
+
+function updateTimerUI(){
+  const myT = myColor;
+  const opT = myColor==='w'?'b':'w';
+  document.getElementById('bottom-timer').textContent = fmtTime(timers[myT]);
+  document.getElementById('top-timer').textContent    = fmtTime(timers[opT]);
+  document.getElementById('bottom-timer').classList.toggle('urgent',timers[myT]<=30);
+  document.getElementById('top-timer').classList.toggle('urgent',timers[opT]<=30);
+}
+
+function initGame(state){
+  if(state){
+    G.board     = state.board;
+    G.turn      = state.turn;
+    G.enPassant = state.enPassant;
+    G.castling  = state.castling;
+    G.history   = state.history||[];
+    G.lastMove  = state.lastMove||null;
+    G.over      = state.over||false;
+    timers      = state.timers||{w:TIMER_START,b:TIMER_START};
+  } else {
+    G.board     = INIT_POS.map(r=>[...r]);
+    G.turn      = 'w';
+    G.enPassant = null;
+    G.castling  = {wK:true,wQ:true,bK:true,bQ:true};
+    G.history   = [];
+    G.lastMove  = null;
+    G.over      = false;
+    timers      = {w:TIMER_START,b:TIMER_START};
+  }
+  selected=null;legalMoves=[];pendingPromo=null;
+  closeOverlay('gameover-overlay');
+  renderBoard(); updateStatus(); updateTimerUI();
+  if(!G.over) startTimer();
+}
+
+function getState(){return{board:G.board,turn:G.turn,enPassant:G.enPassant,castling:G.castling,history:G.history,lastMove:G.lastMove,over:G.over,timers}}
+
+// ═══════════════════════════════════════════════════════
+// RENDER
+// ═══════════════════════════════════════════════════════
+const FILES_W=['a','b','c','d','e','f','g','h'];
+const RANKS_W=['8','7','6','5','4','3','2','1'];
+const FILES_B=['h','g','f','e','d','c','b','a'];
+const RANKS_B=['1','2','3','4','5','6','7','8'];
+
+function buildCoords(){
+  const files = flipped ? FILES_B : FILES_W;
+  const ranks = flipped ? RANKS_B : RANKS_W;
+  ['files-top','files-bottom'].forEach(id=>{
+    const el=document.getElementById(id);el.innerHTML='';
+    files.forEach(f=>{const s=document.createElement('span');s.textContent=f;el.appendChild(s)});
+  });
+  ['ranks-left','ranks-right'].forEach(id=>{
+    const el=document.getElementById(id);el.innerHTML='';
+    ranks.forEach(r=>{const s=document.createElement('span');s.textContent=r;el.appendChild(s)});
+  });
+}
+
+function sqIndex(visualR, visualC){
+  // visual row/col → board row/col
+  if(flipped) return[7-visualR, 7-visualC];
+  return[visualR,visualC];
+}
+
+function renderBoard(){
+  buildCoords();
+  const el=document.getElementById('board');el.innerHTML='';
+  for(let vr=0;vr<8;vr++){
+    for(let vc=0;vc<8;vc++){
+      const[br,bc]=sqIndex(vr,vc);
+      const sq=document.createElement('div');
+      sq.classList.add('sq',(br+bc)%2===0?'light':'dark');
+      sq.dataset.r=br; sq.dataset.c=bc;
+
+      if(G.lastMove){
+        if(br===G.lastMove.fr&&bc===G.lastMove.fc)sq.classList.add('last-from');
+        if(br===G.lastMove.tr&&bc===G.lastMove.tc)sq.classList.add('last-to');
+      }
+      if(selected&&selected[0]===br&&selected[1]===bc)sq.classList.add('selected');
+      if(legalMoves.some(([lr,lc])=>lr===br&&lc===bc)){
+        sq.classList.add('legal');
+        if(G.board[br][bc])sq.classList.add('occ');
+      }
+      if(inCheck(G.board,G.turn)){
+        const k=findKing(G.board,G.turn);
+        if(k&&k[0]===br&&k[1]===bc)sq.classList.add('in-check');
+      }
+      const p=G.board[br][bc];
+      if(p){
+        const pd=document.createElement('div');
+        pd.classList.add('piece',p[0],`type-${typ(p)}`);
+        pd.textContent=UNICODE[p];
+        sq.appendChild(pd);
+      }
+      el.appendChild(sq);
+    }
+  }
+
+  // turn strips
+  const myActive = G.turn===myColor;
+  document.getElementById('strip-bottom').classList.toggle('active-turn',myActive);
+  document.getElementById('strip-top').classList.toggle('active-turn',!myActive);
+}
+
+function updateStatus(msg){
+  const dot=document.getElementById('status-dot');
+  const txt=document.getElementById('status-text');
+  if(msg){txt.textContent=msg;return}
+  dot.className='status-dot '+(G.turn==='w'?'white':'black');
+  if(!hasLegal(G.board,G.turn,G.enPassant,G.castling)){
+    const winner=inCheck(G.board,G.turn)?(G.turn==='w'?'b':'w'):null;
+    gameOver(winner, winner?'checkmate':'stalemate'); return;
+  }
+  if(inCheck(G.board,G.turn))txt.textContent=(G.turn==='w'?'White':'Black')+' in Check!';
+  else txt.textContent=(G.turn==='w'?'White':'Black')+' to move';
+}
+
+function gameOver(winner,reason){
+  G.over=true; stopTimer();
+  const title=document.getElementById('go-title');
+  const sub=document.getElementById('go-sub');
+  if(reason==='checkmate'){title.textContent='Checkmate!';sub.textContent=(winner==='w'?'White':'Black')+' wins'}
+  else if(reason==='stalemate'){title.textContent='Stalemate';sub.textContent='Draw — no legal moves'}
+  else if(reason==='resign'){title.textContent='Resigned';sub.textContent=(winner==='w'?'White':'Black')+' wins'}
+  else if(reason==='timeout'){title.textContent='Time Out!';sub.textContent=(winner==='w'?'White':'Black')+' wins'}
+  document.getElementById('gameover-overlay').classList.add('active');
+}
+
+// ═══════════════════════════════════════════════════════
+// CLICK HANDLER
+// ═══════════════════════════════════════════════════════
+document.getElementById('board').addEventListener('click',e=>{
+  if(G.over||pendingPromo)return;
+  if(myColor==='spectator')return;
+  if(G.turn!==myColor)return; // not your turn
+
+  const sq=e.target.closest('.sq'); if(!sq)return;
+  const r=+sq.dataset.r, c=+sq.dataset.c;
+
+  if(selected){
+    const[sr,sc]=selected;
+    const isLegal=legalMoves.some(([lr,lc])=>lr===r&&lc===c);
+    if(isLegal){
+      if(typ(G.board[sr][sc])==='P'&&(r===0||r===7)){
+        pendingPromo={fr:sr,fc:sc,tr:r,tc:c};
+        showPromo(col(G.board[sr][sc])); return;
+      }
+      doMove(sr,sc,r,c,null); return;
+    }
+    if(col(G.board[r][c])===myColor){selected=[r,c];legalMoves=legalMovesFor(G.board,r,c,G.enPassant,G.castling)}
+    else{selected=null;legalMoves=[]}
+  } else {
+    if(col(G.board[r][c])===myColor){selected=[r,c];legalMoves=legalMovesFor(G.board,r,c,G.enPassant,G.castling)}
+  }
+  renderBoard();updateStatus();
+});
+
+function doMove(fr,fc,tr,tc,promo){
+  G.history.push({board:cloneBoard(G.board),turn:G.turn,enPassant:G.enPassant,castling:cloneCas(G.castling),lastMove:G.lastMove,timers:{...timers}});
+  const res=applyMove(G.board,fr,fc,tr,tc,G.enPassant,G.castling,promo);
+  G.board=res.board;G.enPassant=res.enPassant;G.castling=res.castling;
+  G.turn=G.turn==='w'?'b':'w';G.lastMove={fr,fc,tr,tc};
+  selected=null;legalMoves=[];
+  // send to server if connected
+  if(ws && ws.readyState === WebSocket.OPEN){
+    ws.send(JSON.stringify({type:'move',move:{fr,fc,tr,tc,promo},state:getState()}));
+  } else {
+    showToast('Not connected to server');
+  }
+  renderBoard();updateStatus();updateTimerUI();
+}
+
+// ═══════════════════════════════════════════════════════
+// PROMOTION
+// ═══════════════════════════════════════════════════════
+function showPromo(t){
+  const pp=document.getElementById('promo-pieces');pp.innerHTML='';
+  for(const pt of['Q','R','B','N']){
+    const d=document.createElement('div');d.classList.add('promo-piece');
+    d.textContent=UNICODE[t+pt];d.style.color=t==='w'?'var(--ivory)':'#1a0f02';
+    d.onclick=()=>{
+      closeOverlay('promo-overlay');
+      const{fr,fc,tr,tc}=pendingPromo;pendingPromo=null;
+      doMove(fr,fc,tr,tc,pt);
+    };
+    pp.appendChild(d);
+  }
+  document.getElementById('promo-overlay').classList.add('active');
+}
+
+// ═══════════════════════════════════════════════════════
+// ACTIONS
+// ═══════════════════════════════════════════════════════
+function requestUndo(){
+  if(!G.history.length||G.over)return;
+  const prev=G.history.pop();
+  G.board=prev.board;G.turn=prev.turn;G.enPassant=prev.enPassant;
+  G.castling=prev.castling;G.lastMove=prev.lastMove;
+  timers=prev.timers||timers;
+  selected=null;legalMoves=[];
+  if(ws && ws.readyState === WebSocket.OPEN){
+    ws.send(JSON.stringify({type:'move',move:null,state:getState()}));
+  } else {
+    showToast('Not connected to server');
+  }
+  renderBoard();updateStatus();updateTimerUI();
+}
+
+function resign(){document.getElementById('resign-overlay').classList.add('active')}
+function confirmResign(){
+  closeOverlay('resign-overlay');
+  if(ws && ws.readyState === WebSocket.OPEN){
+    ws.send(JSON.stringify({type:'resign'}));
+  } else {
+    showToast('Not connected to server');
+  }
+}
+
+function requestRematch(){
+  if(ws && ws.readyState === WebSocket.OPEN){
+    ws.send(JSON.stringify({type:'rematch'}));
+    showToast('Rematch requested…');
+  } else {
+    showToast('Not connected to server');
+  }
+}
+function backToLobby(){
+  closeOverlay('gameover-overlay');
+  stopTimer();
+  document.getElementById('lobby').classList.add('active');
+  document.getElementById('game').classList.remove('active');
+  document.getElementById('created-box').style.display='none';
+  document.getElementById('display-code').textContent='——';
+  document.getElementById('qr-container').style.display='none';
+  document.getElementById('qrcode').innerHTML='';
+}
+
+function copyRoomCode(){
+  const url = `${location.origin}${location.pathname}?room=${myRoomId}`;
+  navigator.clipboard.writeText(url).then(()=>showToast('Link copied!')).catch(()=>showToast('Room: '+myRoomId));
+}
+
+function generateQRCode(roomId, serverIP){
+  // Use server IP if provided, otherwise fall back to hostname
+  let hostname = serverIP || location.hostname;
+  const protocol = location.protocol;
+  const port = location.port ? ':' + location.port : '';
+  const url = `${protocol}//${hostname}${port}${location.pathname}?room=${roomId}`;
+  const qrContainer = document.getElementById('qrcode');
+  qrContainer.innerHTML = '';
+  new QRCode(qrContainer, {
+    text: url,
+    width: 160,
+    height: 160,
+    colorDark: '#c087ff',
+    colorLight: 'rgba(10,0,15,0)',
+    correctLevel: QRCode.CorrectLevel.M
+  });
+  document.getElementById('qr-container').style.display = 'block';
+}
+
+function closeOverlay(id){document.getElementById(id).classList.remove('active')}
+
+function showToast(msg){
+  const t=document.getElementById('toast');t.textContent=msg;
+  t.classList.add('show');clearTimeout(t._to);
+  t._to=setTimeout(()=>t.classList.remove('show'),2400);
+}
+
+// ═══════════════════════════════════════════════════════
+// WEBSOCKET
+// ═══════════════════════════════════════════════════════
+let ws;
+
+function connectWS(){
+  const proto = location.protocol === 'https:' ? 'wss' : 'ws';
+  const host = location.host || 'localhost:3000';
+  try {
+    ws = new WebSocket(`${proto}://${host}`);
+  } catch (err) {
+    showToast('WebSocket connection failed');
+    return;
+  }
+
+  ws.onopen = () => {
+    showToast('Connected to server');
+    // auto-join if room in URL
+    const params = new URLSearchParams(location.search);
+    const roomParam = params.get('room');
+    if(roomParam) {
+      ws.send(JSON.stringify({type:'join',roomId:roomParam}));
+    }
+  };
+
+  ws.onmessage = (e) => {
+    const msg = JSON.parse(e.data);
+    switch(msg.type){
+
+      case 'joined': {
+        myColor  = msg.color;
+        myRoomId = msg.roomId;
+        flipped  = (myColor === 'b');
+
+        if(myColor==='spectator'){
+          enterGameScreen();
+          document.getElementById('spectator-banner').style.display='block';
+          document.getElementById('bottom-name').textContent='Spectating';
+          break;
+        }
+
+        // show game screen if both players
+        if(msg.hasWhite && msg.hasBlack){
+          enterGameScreen();
+          initGame(null);
+        } else {
+          // show waiting UI
+          document.getElementById('display-code').textContent = msg.roomId;
+          document.getElementById('created-box').style.display = 'block';
+          document.getElementById('join-msg').textContent = '';
+          generateQRCode(msg.roomId, msg.serverIP);
+          setPlayerLabels();
+        }
+        break;
+      }
+
+      case 'roomUpdate': {
+        if(msg.hasWhite && msg.hasBlack && !G.board){
+          enterGameScreen(); initGame(null);
+        }
+        if(msg.disconnected){
+          showToast((msg.disconnected==='w'?'White':'Black')+' disconnected');
+        }
+        break;
+      }
+
+      case 'start': {
+        enterGameScreen();
+        initGame(msg.state||null);
+        break;
+      }
+
+      case 'move': {
+        if(msg.state){
+          G.board      = msg.state.board;
+          G.turn       = msg.state.turn;
+          G.enPassant  = msg.state.enPassant;
+          G.castling   = msg.state.castling;
+          G.history    = msg.state.history||[];
+          G.lastMove   = msg.state.lastMove||null;
+          G.over       = msg.state.over||false;
+          timers       = msg.state.timers||timers;
+          selected=null;legalMoves=[];
+          renderBoard();updateStatus();updateTimerUI();
+          if(!G.over)startTimer(); else stopTimer();
+        }
+        break;
+      }
+
+      case 'resign': {
+        const winner = msg.color==='w'?'b':'w';
+        gameOver(winner,'resign');
+        break;
+      }
+
+      case 'rematchVote': {
+        showToast((msg.color==='w'?'White':'Black')+' wants rematch');
+        break;
+      }
+
+      case 'error': {
+        document.getElementById('join-msg').textContent = msg.msg;
+        document.getElementById('join-msg').className   = 'lobby-msg err';
+        break;
+      }
+    }
+  };
+
+  ws.onclose = () => {
+    showToast('Disconnected — reconnecting…');
+    setTimeout(connectWS, 2000);
+  };
+}
+
+function createRoom(){
+  if(!ws || ws.readyState !== WebSocket.OPEN){
+    showToast('Server not connected. Start with npm install && npm start.');
+    return;
+  }
+  ws.send(JSON.stringify({type:'create'}));
+  setMsg('join-msg','','');
+}
+
+function joinRoom(){
+  const code = document.getElementById('join-input').value.trim().toUpperCase();
+  if(!code){setMsg('join-msg','Enter a room code','err');return}
+  if(!ws || ws.readyState !== WebSocket.OPEN){
+    showToast('Server not connected. Start with npm install && npm start.');
+    return;
+  }
+  ws.send(JSON.stringify({type:'join',roomId:code}));
+}
+
+function setMsg(id,text,cls){
+  const el=document.getElementById(id);el.textContent=text;el.className='lobby-msg '+(cls||'');
+}
+
+function enterGameScreen(){
+  document.getElementById('lobby').classList.remove('active');
+  document.getElementById('game').classList.add('active');
+  setPlayerLabels();
+}
+
+function setPlayerLabels(){
+  const myIsWhite = myColor==='w';
+  document.getElementById('bottom-pawn').textContent = myIsWhite?'♙':'♟';
+  document.getElementById('bottom-label').textContent = myIsWhite?'White':'Black';
+  document.getElementById('top-pawn').textContent    = myIsWhite?'♟':'♙';
+  document.getElementById('top-label').textContent   = myIsWhite?'Black':'White';
+}
+
+// ═══════════════════════════════════════════════════════
+// INIT
+// ═══════════════════════════════════════════════════════
+connectWS();
+</script>
+</body>
+</html>
